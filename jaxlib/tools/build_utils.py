@@ -50,7 +50,9 @@ def _wheel_build_python() -> str:
           # Use the same Bazel Python from its original repository so that
           # Windows can load its extension DLLs within the loader path limit.
           location = executable.relative_to(parent).as_posix()
-          source = runfiles.CreateManifestBased(str(manifest)).Rlocation(location)
+          source = runfiles.CreateManifestBased(str(manifest)).Rlocation(
+              location, source_repo=""
+          )
           if source and pathlib.Path(source).is_file():
             return source
           break
