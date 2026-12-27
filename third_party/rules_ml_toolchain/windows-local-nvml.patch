@@ -1,0 +1,72 @@
+diff --git a/gpu/nvidia_common_rules.bzl b/gpu/nvidia_common_rules.bzl
+--- a/gpu/nvidia_common_rules.bzl
++++ b/gpu/nvidia_common_rules.bzl
+@@ -560,6 +560,24 @@
+     )
+     create_version_file(repository_ctx, "")
+ 
++def _use_windows_nvml_installation(repository_ctx, local_redist_path):
++    if repository_ctx.os.arch != "amd64":
++        fail("The local Windows NVML repository requires Windows x64.")
++    root = repository_ctx.path(local_redist_path)
++    header = root.get_child("include").get_child("nvml.h")
++    library = root.get_child("lib").get_child("x64").get_child("nvml.lib")
++    for path in [header, library]:
++        if not path.exists:
++            fail("Incomplete Windows CUDA Toolkit for NVML: missing %s." % path)
++    repository_ctx.symlink(header, "include/nvml.h")
++    repository_ctx.symlink(library, "lib/nvml.lib")
++    repository_ctx.template(
++        "BUILD.bazel",
++        Label("//gpu/cuda/build_templates:cuda_nvml_windows.BUILD.tpl"),
++        {},
++    )
++    create_version_file(repository_ctx, "")
++
+ def _redist_repo_impl(repository_ctx):
+     local_redist_path = get_env_var(repository_ctx, repository_ctx.attr.local_path_env_var)
+     if local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_cudart":
+@@ -568,6 +586,8 @@
+         _use_windows_cudnn_installation(repository_ctx, local_redist_path)
+     elif local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_nvrtc":
+         _use_windows_nvrtc_installation(repository_ctx, local_redist_path)
++    elif local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_nvml":
++        _use_windows_nvml_installation(repository_ctx, local_redist_path)
+     elif local_redist_path:
+         use_local_redist_path(repository_ctx, local_redist_path, repository_ctx.attr.local_source_dirs)
+     else:
+diff --git a/gpu/cuda/build_templates/cuda_nvml_windows.BUILD.tpl b/gpu/cuda/build_templates/cuda_nvml_windows.BUILD.tpl
+new file mode 100644
+--- /dev/null
++++ b/gpu/cuda/build_templates/cuda_nvml_windows.BUILD.tpl
+@@ -0,0 +1,30 @@
++load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
++
++licenses(["restricted"])  # NVIDIA proprietary license
++
++filegroup(
++    name = "header_list",
++    srcs = ["include/nvml.h"],
++    visibility = ["//visibility:public"],
++)
++
++cc_library(
++    name = "headers",
++    hdrs = [":header_list"],
++    include_prefix = "third_party/gpus/cuda/nvml/include",
++    includes = ["include"],
++    strip_include_prefix = "include",
++    visibility = ["//visibility:public"],
++)
++
++cc_import(
++    name = "nvidia-ml_stub",
++    interface_library = "lib/nvml.lib",
++    system_provided = True,
++)
++
++cc_library(
++    name = "nvml",
++    visibility = ["//visibility:public"],
++    deps = [":headers", ":nvidia-ml_stub"],
++)
