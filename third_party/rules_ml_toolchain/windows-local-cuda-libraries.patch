@@ -1,0 +1,134 @@
+diff --git a/gpu/nvidia_common_rules.bzl b/gpu/nvidia_common_rules.bzl
+--- a/gpu/nvidia_common_rules.bzl
++++ b/gpu/nvidia_common_rules.bzl
+@@ -619,6 +619,85 @@
+     create_version_file(repository_ctx, versions[0])
+
+
++_WINDOWS_CUDA_LIBRARIES = {
++    "cuda_cufft": struct(
++        library = "cufft",
++        runtime = "cufft64_",
++        headers = ["cudalibxt.h", "cufft.h", "cufftXt.h", "cufftw.h"],
++        deps = [],
++    ),
++    "cuda_cupti": struct(
++        library = "cupti",
++        runtime = "cupti64_",
++        headers = [],
++        deps = [],
++    ),
++    "cuda_cusolver": struct(
++        library = "cusolver",
++        runtime = "cusolver64_",
++        headers = ["cusolverDn.h", "cusolverSp.h", "cusolverRf.h", "cusolver_common.h"],
++        deps = ["@cuda_cublas//:cublas", "@cuda_cusparse//:cusparse", "@cuda_nvjitlink//:nvjitlink"],
++    ),
++    "cuda_cusparse": struct(
++        library = "cusparse",
++        runtime = "cusparse64_",
++        headers = ["cusparse.h"],
++        deps = ["@cuda_nvjitlink//:nvjitlink"],
++    ),
++    "cuda_nvjitlink": struct(
++        library = "nvJitLink",
++        runtime = "nvJitLink_",
++        headers = ["nvJitLink.h"],
++        deps = [],
++    ),
++}
++
++def _use_windows_cuda_library(repository_ctx, local_redist_path, name):
++    if repository_ctx.os.arch != "amd64":
++        fail("The local Windows CUDA repository requires Windows x64.")
++    sdk = repository_ctx.path(local_redist_path)
++    library = _WINDOWS_CUDA_LIBRARIES[name]
++    is_cupti = name == "cuda_cupti"
++    root = sdk.get_child("extras").get_child("CUPTI") if is_cupti else sdk
++    include = root.get_child("include")
++    binary = root.get_child("lib64") if is_cupti else root.get_child("bin").get_child("x64")
++    imports = binary if is_cupti else root.get_child("lib").get_child("x64")
++    stub = imports.get_child(library.library + ".lib")
++    for path in [include, binary, stub]:
++        if not path.exists:
++            fail("Incomplete Windows CUDA Toolkit for %s: missing %s." % (name, path))
++    runtimes = [path for path in binary.readdir() if
++                path.basename.startswith(library.runtime) and path.basename.endswith(".dll")]
++    if len(runtimes) != 1:
++        fail("Expected one Windows %s DLL in %s." % (name, binary))
++
++    if is_cupti:
++        if not include.get_child("cupti.h").exists:
++            fail("Incomplete Windows CUPTI headers in %s." % include)
++        repository_ctx.symlink(include, "include")
++    else:
++        for header in library.headers:
++            path = include.get_child(header)
++            if not path.exists:
++                fail("Incomplete Windows CUDA Toolkit for %s: missing %s." % (name, path))
++            repository_ctx.symlink(path, "include/" + header)
++    dll = runtimes[0]
++    repository_ctx.symlink(stub, "lib/" + stub.basename)
++    repository_ctx.symlink(dll, "bin/" + dll.basename)
++    repository_ctx.template(
++        "BUILD.bazel",
++        Label("//gpu/cuda/build_templates:cuda_single_library_windows.BUILD.tpl"),
++        {
++            "%{library}": name[len("cuda_"):],
++            "%{runtime}": dll.basename,
++            "%{import}": stub.basename,
++            "%{include_prefix}": "third_party/gpus/cuda/extras/CUPTI/include" if is_cupti else "third_party/gpus/cuda/include",
++            "%{deps}": repr([":runtime"] + library.deps),
++        },
++    )
++    create_version_file(repository_ctx, "")
++
++
+ def _redist_repo_impl(repository_ctx):
+     local_redist_path = get_env_var(repository_ctx, repository_ctx.attr.local_path_env_var)
+     if local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_cudart":
+@@ -631,6 +710,8 @@
+         _use_windows_nvml_installation(repository_ctx, local_redist_path)
+     elif local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_cublas":
+         _use_windows_cublas_installation(repository_ctx, local_redist_path)
++    elif local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) in _WINDOWS_CUDA_LIBRARIES:
++        _use_windows_cuda_library(repository_ctx, local_redist_path, _get_orig_repo_name(repository_ctx))
+     elif local_redist_path:
+         use_local_redist_path(repository_ctx, local_redist_path, repository_ctx.attr.local_source_dirs)
+     else:
+diff --git a/gpu/cuda/build_templates/cuda_single_library_windows.BUILD.tpl b/gpu/cuda/build_templates/cuda_single_library_windows.BUILD.tpl
+new file mode 100644
+--- /dev/null
++++ b/gpu/cuda/build_templates/cuda_single_library_windows.BUILD.tpl
+@@ -0,0 +1,31 @@
++load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
++
++licenses(["restricted"])  # NVIDIA proprietary license
++
++filegroup(
++    name = "header_list",
++    srcs = glob(["include/**/*.h"]),
++    visibility = ["@local_config_cuda//cuda:__pkg__"],
++)
++
++cc_library(
++    name = "headers",
++    hdrs = [":header_list"],
++    include_prefix = "%{include_prefix}",
++    includes = ["include"],
++    strip_include_prefix = "include",
++    visibility = ["@local_config_cuda//cuda:__pkg__"],
++)
++
++cc_import(
++    name = "runtime",
++    interface_library = "lib/%{import}",
++    shared_library = "bin/%{runtime}",
++)
++
++cc_library(
++    name = "%{library}",
++    deps = %{deps},
++    tags = ["cuda-only", "gpu"],
++    visibility = ["//visibility:public"],
++)

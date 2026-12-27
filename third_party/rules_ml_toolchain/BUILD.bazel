@@ -6,4 +6,5 @@ exports_files([
     "windows-local-nvrtc.patch",
     "windows-local-nvml.patch",
     "windows-local-cublas.patch",
+    "windows-local-cuda-libraries.patch",
 ])
