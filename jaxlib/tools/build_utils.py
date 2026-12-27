@@ -26,6 +26,7 @@ import glob
 from collections.abc import Sequence
 
 from jaxlib.tools import platform_tags
+from python.runfiles import runfiles
 import third_party.py.setup_py_nvidia_dependencies_util as util
 
 MAIN_RUNFILES_DIR = "__main__/"
@@ -33,6 +34,23 @@ MAIN_RUNFILES_DIR = "__main__/"
 
 def is_windows() -> bool:
   return sys.platform.startswith("win32")
+
+
+def _wheel_build_python() -> str:
+  if is_windows():
+    executable = pathlib.Path(sys.executable)
+    for parent in executable.parents:
+      manifest = parent / "MANIFEST"
+      if parent.name.endswith(".runfiles") and manifest.is_file():
+        # The interpreter staged in runfiles sits deep in the execroot.
+        # Use the same Bazel Python from its original repository so that
+        # Windows can load its extension DLLs within the loader path limit.
+        location = executable.relative_to(parent).as_posix()
+        source = runfiles.CreateManifestBased(str(manifest)).Rlocation(location)
+        if source and pathlib.Path(source).is_file():
+          return source
+        break
+  return sys.executable
 
 
 def create_wheel_sources_map(wheel_sources, root_packages):
@@ -139,7 +157,7 @@ def build_wheel(
   env["PYTHONPATH"] = os.pathsep.join([os.path.abspath(p) for p in sys.path])
 
   subprocess.run(
-      [sys.executable, "-m", "build", "-n"]
+      [_wheel_build_python(), "-m", "build", "-n"]
       + (["-w"] if build_wheel_only else [])
       + (["-s"] if build_source_package_only else []),
       check=True,
