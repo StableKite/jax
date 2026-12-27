@@ -1,1 +1,4 @@
-exports_files(["windows-local-cudart.patch"])
+exports_files([
+    "windows-first-compiler.patch",
+    "windows-local-cudart.patch",
+])
