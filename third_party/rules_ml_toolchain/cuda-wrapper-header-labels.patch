@@ -1,0 +1,43 @@
+diff --git a/gpu/cuda/build_defs.bzl.tpl b/gpu/cuda/build_defs.bzl.tpl
+--- a/gpu/cuda/build_defs.bzl.tpl
++++ b/gpu/cuda/build_defs.bzl.tpl
+@@ -230,7 +230,5 @@
+             "-lrt",
+         ]),
+-        implementation_deps = implementation_deps + if_cuda_hermetic_clang([
+-            "%{hermetic_wrappers_headers}",
+-        ]),
++        implementation_deps = implementation_deps + if_cuda_hermetic_clang(%{hermetic_wrappers_headers}),
+         defines = defines + [
+             "CLANG_CUDA=1",
+diff --git a/gpu/cuda/cuda_configure.bzl b/gpu/cuda/cuda_configure.bzl
+--- a/gpu/cuda/cuda_configure.bzl
++++ b/gpu/cuda/cuda_configure.bzl
+@@ -560,5 +560,5 @@
+             "%{cuda_version}": "0.0",
+             "%{use_hermetic_cc_toolchain}": "False",
+-            "%{hermetic_wrappers_headers}": "",
++            "%{hermetic_wrappers_headers}": "[]",
+         },
+     )
+@@ -624,10 +624,10 @@
+     cuda_config = _get_cuda_config(repository_ctx)
+ 
+-    hermetic_wrappers_headers = ""
++    hermetic_wrappers_headers = []
+     if _use_hermetic_toolchains(repository_ctx):
+         if _is_linux_x86_64(repository_ctx):
+-            hermetic_wrappers_headers = str(Label("@llvm_linux_x86_64//:cuda_wrappers_headers"))
++            hermetic_wrappers_headers = [str(Label("@llvm_linux_x86_64//:cuda_wrappers_headers"))]
+         elif _is_linux_aarch64(repository_ctx):
+-            hermetic_wrappers_headers = str(Label("@llvm_linux_aarch64//:cuda_wrappers_headers"))
++            hermetic_wrappers_headers = [str(Label("@llvm_linux_aarch64//:cuda_wrappers_headers"))]
+         else:
+             print("This OS or architecture isn't supported by Hermetic C++.")
+@@ -646,5 +646,5 @@
+             "%{cuda_version}": cuda_config.cuda_version,
+             "%{use_hermetic_cc_toolchain}": str(_use_hermetic_toolchains(repository_ctx)),
+-            "%{hermetic_wrappers_headers}": hermetic_wrappers_headers,
++            "%{hermetic_wrappers_headers}": str(hermetic_wrappers_headers),
+         },
+     )

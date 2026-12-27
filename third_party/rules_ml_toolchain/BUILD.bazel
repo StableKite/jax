@@ -1,4 +1,5 @@
 exports_files([
+    "cuda-wrapper-header-labels.patch",
     "windows-first-compiler.patch",
     "windows-local-cudart.patch",
     "windows-local-cudnn.patch",

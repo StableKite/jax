@@ -39,6 +39,7 @@ archive_override(
     integrity = "sha256-VuIdIxMiIjt8o9XWVUYUCScNI0/hkLEOXmKreEQOiKs=",
     patch_strip = 1,
     patches = [
+        "//third_party/rules_ml_toolchain:cuda-wrapper-header-labels.patch",
         "//third_party/rules_ml_toolchain:windows-first-compiler.patch",
         "//third_party/rules_ml_toolchain:windows-local-cudart.patch",
         "//third_party/rules_ml_toolchain:windows-local-cudnn.patch",
