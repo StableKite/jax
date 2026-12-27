@@ -1,7 +1,15 @@
 diff --git a/gpu/nvidia_common_rules.bzl b/gpu/nvidia_common_rules.bzl
 --- a/gpu/nvidia_common_rules.bzl
 +++ b/gpu/nvidia_common_rules.bzl
-@@ -443,9 +443,49 @@
+@@ -14,6 +14,7 @@
+ 
+ """Common rules and functions for hermetic NVIDIA repositories."""
+ 
++load("//common:common.bzl", "is_windows")
+ load("//common:tar_extraction_utils.bzl", "extract_tar_with_hermetic_tar_tool")
+ load("//common:repo.bzl", "tf_mirror_urls")
+ 
+@@ -443,9 +444,49 @@
      _create_repository_symlinks(repository_ctx)
      create_version_file(repository_ctx, major_version)
  
@@ -46,7 +54,7 @@ diff --git a/gpu/nvidia_common_rules.bzl b/gpu/nvidia_common_rules.bzl
  def _redist_repo_impl(repository_ctx):
      local_redist_path = get_env_var(repository_ctx, repository_ctx.attr.local_path_env_var)
 -    if local_redist_path:
-+    if local_redist_path and repository_ctx.os.name == "windows" and _get_orig_repo_name(repository_ctx) == "cuda_cudart":
++    if local_redist_path and is_windows(repository_ctx) and _get_orig_repo_name(repository_ctx) == "cuda_cudart":
 +        _use_windows_cudart_installation(repository_ctx, local_redist_path)
 +    elif local_redist_path:
          use_local_redist_path(repository_ctx, local_redist_path, repository_ctx.attr.local_source_dirs)
@@ -56,7 +64,7 @@ diff --git a/gpu/cuda/build_templates/cuda_cudart_windows.BUILD.tpl b/gpu/cuda/b
 new file mode 100644
 --- /dev/null
 +++ b/gpu/cuda/build_templates/cuda_cudart_windows.BUILD.tpl
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,47 @@
 +load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
 +
 +licenses(["restricted"])  # NVIDIA proprietary license
@@ -72,7 +80,9 @@ new file mode 100644
 +cc_library(
 +    name = "headers",
 +    hdrs = [":header_list"],
++    include_prefix = "third_party/gpus/cuda/include",
 +    includes = ["include"],
++    strip_include_prefix = "include",
 +    visibility = ["//visibility:public"],
 +)
 +
