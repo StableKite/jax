@@ -65,7 +65,10 @@ py_library(
         "build_utils.py",
         ":platform_tags_py",
     ],
-    deps = ["@xla//third_party/py:setup_py_nvidia_dependencies_util"],
+    deps = [
+        "@rules_python//python/runfiles",
+        "@xla//third_party/py:setup_py_nvidia_dependencies_util",
+    ],
 )
 
 # Platform configurations.
