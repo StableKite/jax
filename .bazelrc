@@ -256,8 +256,7 @@ common:build_cuda_with_nvcc --action_env=TF_NVCC_CLANG="1"
 common:build_cuda_with_nvcc --@local_config_cuda//:cuda_compiler=nvcc
 
 # Requires MSVC and LLVM to be installed
-common:win_clang --config=clang_local
-common:win_clang --extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl
+common:win_clang --extra_toolchains=//jax/tools/toolchains:local_windows_x86_64_clang_cl
 common:win_clang --extra_execution_platforms=//jax/tools/toolchains:x64_windows-clang-cl
 common:win_clang --compiler=clang-cl
 # Error on struct/class mismatches, which cause link failures on Windows.
