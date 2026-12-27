@@ -3,4 +3,5 @@ exports_files([
     "windows-first-compiler.patch",
     "windows-local-cudart.patch",
     "windows-local-cudnn.patch",
+    "windows-local-nvrtc.patch",
 ])
