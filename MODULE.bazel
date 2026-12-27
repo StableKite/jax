@@ -47,6 +47,7 @@ archive_override(
         "//third_party/rules_ml_toolchain:windows-local-cudnn.patch",
         "//third_party/rules_ml_toolchain:windows-local-nvrtc.patch",
         "//third_party/rules_ml_toolchain:windows-local-nvml.patch",
+        "//third_party/rules_ml_toolchain:windows-local-cublas.patch",
     ],
     strip_prefix = "rules_ml_toolchain-32f682250b7dec0dcce6fcfcd1b945f07cee9cb2",
     urls = ["https://github.com/google-ml-infra/rules_ml_toolchain/archive/32f682250b7dec0dcce6fcfcd1b945f07cee9cb2.tar.gz"],
@@ -55,9 +56,9 @@ archive_override(
 bazel_dep(name = "xla")
 archive_override(
     module_name = "xla",
-    integrity = "sha256-mgkamFYBJwW8IRqbp2Dz2uU74ReVL8chIPZuaP/5vZ0=",
-    strip_prefix = "xla-437c816f1903a9d785e9a70ef778e3c464a1207e",
-    urls = ["https://github.com/StableKite/xla/archive/437c816f1903a9d785e9a70ef778e3c464a1207e.tar.gz"],
+    integrity = "sha256-CMAzQ7+Ixd1bcHPx2T82m3KVcKClK968jQuwK/J2bqc=",
+    strip_prefix = "xla-65998782efcf6f2cf681d0998676896c1a4e2f86",
+    urls = ["https://github.com/StableKite/xla/archive/65998782efcf6f2cf681d0998676896c1a4e2f86.tar.gz"],
 )
 
 # flatbuffers transitively depends on aspect_rules_esbuild 0.21.0, which is incompatible with Bazel 9.

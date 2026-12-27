@@ -5,4 +5,5 @@ exports_files([
     "windows-local-cudnn.patch",
     "windows-local-nvrtc.patch",
     "windows-local-nvml.patch",
+    "windows-local-cublas.patch",
 ])
