@@ -51,20 +51,21 @@ logger = logging.getLogger(__name__)
 
 
 def _get_library_path():
+  suffix = '.dll' if os.name == 'nt' else '.so'
   installed_path = (
-      pathlib.Path(__file__).resolve().parent / 'xla_cuda_plugin.so'
+      pathlib.Path(__file__).resolve().parent / f'xla_cuda_plugin{suffix}'
   )
   if installed_path.exists():
     return installed_path
 
   local_path = os.path.join(
-      os.path.dirname(__file__), 'pjrt_c_api_gpu_plugin.so'
+      os.path.dirname(__file__), f'pjrt_c_api_gpu_plugin{suffix}'
   )
   if not os.path.exists(local_path):
     runfiles_dir = os.getenv('RUNFILES_DIR', None)
     if runfiles_dir:
       local_path = os.path.join(
-          runfiles_dir, '__main__/jax_plugins/cuda/pjrt_c_api_gpu_plugin.so'
+          runfiles_dir, f'__main__/jax_plugins/cuda/pjrt_c_api_gpu_plugin{suffix}'
       )
 
   if os.path.exists(local_path):

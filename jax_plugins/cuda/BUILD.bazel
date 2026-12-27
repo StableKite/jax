@@ -33,6 +33,14 @@ exports_files([
     "setup.py",
 ])
 
+_PJRT_GPU_DEPS = [
+    "//jaxlib/mosaic/gpu:custom_call",
+    "//jaxlib/thunky:thunky_support",
+    "@xla//xla/pjrt/c:pjrt_c_api_gpu",
+    "@xla//xla/service:gpu_plugin",
+    "@xla//xla/stream_executor:cuda_platform",
+]
+
 cc_binary(
     name = "pjrt_c_api_gpu_plugin.so",
     linkopts = [
@@ -40,14 +48,19 @@ cc_binary(
         "-Wl,--no-undefined",
     ],
     linkshared = True,
-    deps = [
-        ":gpu_version_script.lds",
-        "//jaxlib/mosaic/gpu:custom_call",
-        "//jaxlib/thunky:thunky_support",
-        "@xla//xla/pjrt/c:pjrt_c_api_gpu",
-        "@xla//xla/service:gpu_plugin",
-        "@xla//xla/stream_executor:cuda_platform",
-    ],
+    deps = [":gpu_version_script.lds"] + _PJRT_GPU_DEPS,
+)
+
+cc_binary(
+    name = "pjrt_c_api_gpu_plugin.dll",
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = _PJRT_GPU_DEPS,
+)
+
+config_setting(
+    name = "windows",
+    constraint_values = ["@platforms//os:windows"],
 )
 
 py_library_providing_imports_info(
@@ -55,7 +68,10 @@ py_library_providing_imports_info(
     srcs = [
         "__init__.py",
     ],
-    data = [":pjrt_c_api_gpu_plugin.so"],
+    data = select({
+        ":windows": [":pjrt_c_api_gpu_plugin.dll"],
+        "//conditions:default": [":pjrt_c_api_gpu_plugin.so"],
+    }),
     strict_deps = False,
     type_checking = True,
 )

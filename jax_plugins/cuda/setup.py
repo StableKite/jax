@@ -56,7 +56,7 @@ setup(
         "Programming Language :: Python :: Free Threading :: 3 - Stable",
     ],
     package_data={
-        package_name: ["xla_cuda_plugin.so"],
+        package_name: ["xla_cuda_plugin.so", "xla_cuda_plugin.dll"],
     },
     zip_safe=False,
     entry_points={
