@@ -38,19 +38,37 @@ def is_windows() -> bool:
 
 def _wheel_build_python() -> str:
   if is_windows():
-    executable = pathlib.Path(sys.executable)
-    for parent in executable.parents:
-      manifest = parent / "MANIFEST"
-      if parent.name.endswith(".runfiles") and manifest.is_file():
-        # The interpreter staged in runfiles sits deep in the execroot.
-        # Use the same Bazel Python from its original repository so that
-        # Windows can load its extension DLLs within the loader path limit.
-        location = executable.relative_to(parent).as_posix()
-        source = runfiles.CreateManifestBased(str(manifest)).Rlocation(location)
-        if source and pathlib.Path(source).is_file():
-          return source
-        break
+    # Bazel may start the tool from a temporary venv outside its runfiles.
+    executables = (
+        pathlib.Path(sys._base_executable),
+        pathlib.Path(sys.base_prefix) / "python.exe",
+    )
+    for executable in executables:
+      for parent in executable.parents:
+        manifest = parent / "MANIFEST"
+        if parent.name.endswith(".runfiles") and manifest.is_file():
+          # Use the same Bazel Python from its original repository so that
+          # Windows can load its extension DLLs within the loader path limit.
+          location = executable.relative_to(parent).as_posix()
+          source = runfiles.CreateManifestBased(str(manifest)).Rlocation(location)
+          if source and pathlib.Path(source).is_file():
+            return source
+          break
   return sys.executable
+
+
+def _wheel_build_pythonpath(python: str) -> str:
+  paths = [os.path.abspath(p) for p in sys.path]
+  if python != sys.executable:
+    # Let the selected runtime supply its own stdlib and DLL search paths.
+    # Keep the package dependencies Bazel placed elsewhere on sys.path.
+    base = pathlib.Path(os.path.abspath(sys.base_prefix).removeprefix("\\\\?\\"))
+    stdlib = {base, base / "Lib", base / "DLLs"}
+    paths = [
+        path for path in paths
+        if pathlib.Path(path.removeprefix("\\\\?\\")) not in stdlib
+    ]
+  return os.pathsep.join(paths)
 
 
 def create_wheel_sources_map(wheel_sources, root_packages):
@@ -154,10 +172,11 @@ def build_wheel(
   # for stricter hermeticity (see release 1.7.0). We must explicitly propagate
   # the current sys.path so spawned child processes can resolve external
   # dependencies.
-  env["PYTHONPATH"] = os.pathsep.join([os.path.abspath(p) for p in sys.path])
+  python = _wheel_build_python()
+  env["PYTHONPATH"] = _wheel_build_pythonpath(python)
 
   subprocess.run(
-      [_wheel_build_python(), "-m", "build", "-n"]
+      [python, "-m", "build", "-n"]
       + (["-w"] if build_wheel_only else [])
       + (["-s"] if build_source_package_only else []),
       check=True,
