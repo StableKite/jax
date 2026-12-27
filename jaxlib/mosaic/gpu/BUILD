@@ -489,11 +489,24 @@ nanobind_extension(
 cc_binary(
     name = "libmosaic_gpu_runtime.so",
     srcs = ["runtime.cc"],
-    additional_linker_inputs = [":mosaic_gpu_runtime.lds"],
-    copts = ["-fvisibility=default"],
-    linkopts = [
-        "-Wl,--version-script,$(execpath :mosaic_gpu_runtime.lds)",
-    ],
+    additional_linker_inputs = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [":mosaic_gpu_runtime.lds"],
+    }),
+    copts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-fvisibility=default"],
+    }),
+    linkopts = select({
+        "@platforms//os:windows": [
+            "/EXPORT:mosaic_gpu_build_kernel_spec",
+            "/EXPORT:mosaic_gpu_init_tma_desc",
+            "/EXPORT:mosaic_gpu_init_tma_im2col_desc",
+        ],
+        "//conditions:default": [
+            "-Wl,--version-script,$(execpath :mosaic_gpu_runtime.lds)",
+        ],
+    }),
     linkshared = 1,
     tags = [
         "manual",
@@ -504,7 +517,10 @@ cc_binary(
         ":launch_config",
         "@local_config_cuda//cuda:cuda_headers",
         "@xla//xla/tsl/cuda:cudart",
-    ],
+    ] + select({
+        "@platforms//os:windows": ["@xla//xla/tsl/cuda:cuda"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(
