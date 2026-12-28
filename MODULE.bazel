@@ -57,9 +57,9 @@ archive_override(
 bazel_dep(name = "xla")
 archive_override(
     module_name = "xla",
-    integrity = "sha256-fswDjqLwhQGj0jZ25GcHyHAnJ+xAKK6iNmEKnyy0enY=",
-    strip_prefix = "xla-cacba4cfb0ee51c48919fd9f1cc55296e05f0f66",
-    urls = ["https://github.com/StableKite/xla/archive/cacba4cfb0ee51c48919fd9f1cc55296e05f0f66.tar.gz"],
+    integrity = "sha256-hkX5UVRxJkSeVtp8LWTPwnJqFiaoQX3xNjVJNwvohDY=",
+    strip_prefix = "xla-ef33b5a21c1658649046f3526979ae2c7185a656",
+    urls = ["https://github.com/StableKite/xla/archive/ef33b5a21c1658649046f3526979ae2c7185a656.tar.gz"],
 )
 
 # flatbuffers transitively depends on aspect_rules_esbuild 0.21.0, which is incompatible with Bazel 9.
