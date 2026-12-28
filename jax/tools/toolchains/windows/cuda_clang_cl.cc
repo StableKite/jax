@@ -32,6 +32,14 @@ std::wstring Wide(const std::string& value) {
   return result;
 }
 
+std::filesystem::path ExtendedPath(const std::filesystem::path& input) {
+  if (input.native().starts_with(L"\\\\?\\")) return input;
+  auto absolute = std::filesystem::absolute(input).lexically_normal().make_preferred();
+  const auto& name = absolute.native();
+  if (name.starts_with(L"\\\\")) return L"\\\\?\\UNC\\" + name.substr(2);
+  return L"\\\\?\\" + name;
+}
+
 Arguments Expand(const Arguments& input) {
   Arguments result;
   for (const auto& arg : input) {
@@ -39,7 +47,7 @@ Arguments Expand(const Arguments& input) {
       result.push_back(arg);
       continue;
     }
-    std::ifstream response(std::filesystem::path(arg.substr(1)), std::ios::binary);
+    std::ifstream response(ExtendedPath(arg.substr(1)), std::ios::binary);
     if (!response) throw std::runtime_error("unable to open compiler response file");
     std::string contents((std::istreambuf_iterator<char>(response)), {});
     for (char& ch : contents) {
