@@ -1,0 +1,26 @@
+--- a/absl/log/absl_vlog_is_on.h
++++ b/absl/log/absl_vlog_is_on.h
+@@ -81,11 +81,22 @@
+ //
+ // ABSL_VLOG_IS_ON is not async signal safe, but it is guaranteed not to
+ // allocate new memory.
++// CUDA 13.0's Windows device frontend rejects constinit on the constexpr
++// VLogSite constructor in host code. Function-local static initialization
++// retains one initialized logging site per call site on that compiler.
++#if defined(_WIN32) && defined(__CUDACC__) && __CUDACC_VER_MAJOR__ == 13 && \
++    __CUDACC_VER_MINOR__ == 0
++#define ABSL_LOG_INTERNAL_VLOG_SITE_CONST_INIT
++#else
++#define ABSL_LOG_INTERNAL_VLOG_SITE_CONST_INIT ABSL_CONST_INIT
++#endif
++
+ #define ABSL_VLOG_IS_ON(verbose_level)                                     \
+   (ABSL_LOG_INTERNAL_MAX_LOG_VERBOSITY_CHECK(verbose_level)[]()            \
+        ->::absl::log_internal::VLogSite *                                  \
+    {                                                                       \
+-     ABSL_CONST_INIT static ::absl::log_internal::VLogSite site(__FILE__); \
++     ABSL_LOG_INTERNAL_VLOG_SITE_CONST_INIT static                        \
++         ::absl::log_internal::VLogSite site(__FILE__); \
+      return &site;                                                         \
+    }()                                                                     \
+        ->IsEnabled(verbose_level))
