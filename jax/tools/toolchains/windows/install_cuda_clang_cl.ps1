@@ -38,4 +38,9 @@ $driver = "$bin/clang-cl.exe"
     "$PSScriptRoot/cuda_clang_cl.cc" shell32.lib
 if ($LASTEXITCODE -ne 0) { throw 'Unable to compile the Windows CUDA launcher' }
 $encoding = New-Object Text.UTF8Encoding($false)
-[IO.File]::WriteAllLines("$bin/cuda-clang-cl.paths", [string[]]@($clang, $nvcc, $hostBin), $encoding)
+$installedResources = & $clang -print-resource-dir
+if ($LASTEXITCODE -ne 0 -or !$installedResources) { throw 'Clang did not report its resource directory' }
+$versionDirectory = Split-Path -Leaf $installedResources
+$resources = "$Destination/lib/clang/$versionDirectory"
+if (!(Test-Path -LiteralPath "$resources/include")) { throw "Clang headers are missing at $resources" }
+[IO.File]::WriteAllLines("$bin/cuda-clang-cl.paths", [string[]]@($clang, $nvcc, $hostBin, $resources), $encoding)

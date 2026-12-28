@@ -203,13 +203,18 @@ int wmain(int argc, wchar_t** argv) {
     const DWORD length = GetModuleFileNameW(nullptr, image, 32768);
     if (length == 0 || length == 32768) throw std::runtime_error("compiler launcher path is unavailable");
     std::ifstream config(std::filesystem::path(image).parent_path() / "cuda-clang-cl.paths");
-    std::string clang, nvcc, host;
-    if (!std::getline(config, clang) || !std::getline(config, nvcc) || !std::getline(config, host)) {
-      throw std::runtime_error("cuda-clang-cl.paths must contain clang-cl, NVCC and the MSVC bin directory");
+    std::string clang, nvcc, host, resources;
+    if (!std::getline(config, clang) || !std::getline(config, nvcc) || !std::getline(config, host) ||
+        !std::getline(config, resources)) {
+      throw std::runtime_error("cuda-clang-cl.paths must contain clang-cl, NVCC, the MSVC bin and Clang resources");
     }
     Arguments original(argv + 1, argv + argc);
     const auto expanded = Expand(original);
-    if (!CompilesCuda(expanded)) return Run(Wide(clang), original);
+    if (!CompilesCuda(expanded)) {
+      // Bazel lists the LLVM overlay as a built-in include directory.
+      original.push_back(L"-resource-dir=" + Wide(resources));
+      return Run(Wide(clang), original);
+    }
     return Run(Wide(nvcc), NvccArguments(expanded, Wide(host)), true);
   } catch (const std::exception& error) {
     std::cerr << "Windows CUDA compiler launcher: " << error.what() << '\n';
