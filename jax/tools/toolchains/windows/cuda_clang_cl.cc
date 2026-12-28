@@ -158,7 +158,8 @@ bool CompilesCuda(const Arguments& args) {
 }
 
 Arguments NvccArguments(const Arguments& input, const std::wstring& host) {
-  Arguments result{L"--compiler-bindir", host, L"-x", L"cu"};
+  // Bazel already selected the host toolset and populated its include paths.
+  Arguments result{L"--compiler-bindir", host, L"--use-local-env", L"-x", L"cu"};
   std::wstring standard;
   for (size_t i = 0; i < input.size(); ++i) {
     const auto& arg = input[i];
