@@ -179,6 +179,13 @@ Arguments NvccArguments(const Arguments& input, const std::wstring& host) {
       result.push_back(L"--generate-code=arch=compute_" + architecture + L",code=compute_" + architecture);
     } else if (arg == L"-Xcuda-fatbinary=--compress-all") {
       result.push_back(L"--compress-mode=size");
+    } else if (arg == L"-Wno-unused-result") {
+      result.push_back(L"-Xcompiler=/wd4834");
+    } else if (arg == L"-Wno-ctad-maybe-unsupported" || arg == L"-Wno-self-move" ||
+               arg == L"-Wno-pragma-once-outside-header") {
+      // These warning groups have no MSVC diagnostic.
+    } else if (arg == L"-fexceptions") {
+      result.push_back(L"-Xcompiler=/EHsc");
     } else if (arg.starts_with(L"-nvcc_options=")) {
       result.push_back(L"--" + arg.substr(std::wstring(L"-nvcc_options=").size()));
     } else if (arg.starts_with(L"/Fo")) {
