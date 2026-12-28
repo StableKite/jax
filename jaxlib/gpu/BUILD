@@ -31,6 +31,13 @@ package(
     default_visibility = ["//jax:internal"],
 )
 
+cc_library(
+    name = "dynamic_library",
+    srcs = ["dynamic_library.cc"],
+    hdrs = ["dynamic_library.h"],
+    visibility = ["//jaxlib:__subpackages__"],
+)
+
 exports_files(srcs = [
     "blas_handle_pool.cc",
     "blas_handle_pool.h",

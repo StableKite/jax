@@ -16,8 +16,6 @@ limitations under the License.
 #ifndef JAXLIB_MOSAIC_GPU_COMM_H_
 #define JAXLIB_MOSAIC_GPU_COMM_H_
 
-#include <dlfcn.h>
-
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -25,6 +23,7 @@ limitations under the License.
 #include "absl/base/attributes.h"
 #include "third_party/gpus/cuda/include/cuda.h"
 #include "cuda_runtime_api.h"
+#include "jaxlib/gpu/dynamic_library.h"
 
 #define NVSHMEM_SUCCESS 0
 
@@ -32,7 +31,7 @@ namespace mosaic {
 namespace gpu {
 
 #define NVSHMEM_SET_FN(FnName)                                          \
-  FnName = reinterpret_cast<decltype(FnName)>(dlsym(library, #FnName)); \
+  FnName = reinterpret_cast<decltype(FnName)>(library_.Find(#FnName));  \
   if (!FnName) {                                                        \
     fprintf(stderr, #FnName " not available in this library.");         \
   }
@@ -79,10 +78,10 @@ class NvshmemApi {
     const char* env_value = getenv("MOSAIC_GPU_NVSHMEM_SO_PATH");
     const char* libnvshmem_path =
         env_value && *env_value != 0 ? env_value : nullptr;
-    void* library = dlopen(libnvshmem_path, RTLD_LAZY);
-    if (library == nullptr) {
-      fprintf(stderr, "Failed to open library (from %s): %s",
-              libnvshmem_path ? libnvshmem_path : "<in process>", dlerror());
+    if (!library_.Open(libnvshmem_path)) {
+      fprintf(stderr, "Failed to open NVSHMEM library (from %s).\n",
+              libnvshmem_path ? libnvshmem_path : "<in process>");
+      return;
     }
 
     NVSHMEM_SET_FN(nvshmemx_barrier_all_on_stream)
@@ -92,11 +91,12 @@ class NvshmemApi {
     NVSHMEM_SET_FN(nvshmem_n_pes);
   }
 
-  int (*nvshmemx_barrier_all_on_stream)(cudaStream_t);
-  int (*nvshmemx_cumodule_finalize)(CUmodule);
-  int (*nvshmemx_cumodule_init)(CUmodule);
-  int (*nvshmemx_init_status)();
-  int (*nvshmem_n_pes)();
+  jax::DynamicLibrary library_;
+  int (*nvshmemx_barrier_all_on_stream)(cudaStream_t) = nullptr;
+  int (*nvshmemx_cumodule_finalize)(CUmodule) = nullptr;
+  int (*nvshmemx_cumodule_init)(CUmodule) = nullptr;
+  int (*nvshmemx_init_status)() = nullptr;
+  int (*nvshmem_n_pes)() = nullptr;
 
   std::mutex mutex_;
 };

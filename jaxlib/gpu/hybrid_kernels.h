@@ -22,13 +22,14 @@ limitations under the License.
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "jaxlib/gpu/dynamic_library.h"
 #include "jaxlib/gpu/vendor.h"
 #include "xla/ffi/api/ffi.h"
 
 namespace jax {
 namespace JAX_GPU_NAMESPACE {
 
-// The MagmaLookup class is used for dlopening the MAGMA shared library,
+// The MagmaLookup class is used for loading the MAGMA shared library,
 // initializing it, and looking up MAGMA symbols.
 class MagmaLookup {
  public:
@@ -41,7 +42,7 @@ class MagmaLookup {
  private:
   bool initialized_ = false;
   bool failed_ = false;
-  void* handle_ = nullptr;
+  DynamicLibrary library_;
   std::optional<std::string> lib_path_ = std::nullopt;
   absl::flat_hash_map<std::string, void*> symbols_;
 };

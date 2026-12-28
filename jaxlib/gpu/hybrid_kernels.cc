@@ -15,8 +15,6 @@ limitations under the License.
 
 #include "jaxlib/gpu/hybrid_kernels.h"
 
-#include <dlfcn.h>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -141,13 +139,10 @@ struct MagmaGeqp3<ffi::C128> {
 
 MagmaLookup::~MagmaLookup() {
   if (initialized_) {
-    void* magma_finalize = dlsym(handle_, "magma_finalize");
+    void* magma_finalize = library_.Find("magma_finalize");
     if (magma_finalize != nullptr) {
       reinterpret_cast<int32_t (*)()>(magma_finalize)();
     }
-  }
-  if (handle_ != nullptr) {
-    dlclose(handle_);
   }
 }
 
@@ -158,14 +153,18 @@ absl::StatusOr<void*> MagmaLookup::FindMagmaInit() {
   if (magma_lib_path != nullptr) {
     paths.push_back(magma_lib_path);
   } else {
+#ifdef _WIN32
+    paths.push_back("magma.dll");
+    paths.push_back("libmagma.dll");
+#else
     paths.push_back("libmagma.so.2");
     paths.push_back("libmagma.so");
+#endif
     paths.push_back(nullptr);
   }
   for (const auto& path : paths) {
-    handle_ = dlopen(path, RTLD_LAZY);
-    if (handle_ != nullptr) {
-      magma_init = dlsym(handle_, "magma_init");
+    if (library_.Open(path)) {
+      magma_init = library_.Find("magma_init");
       if (magma_init != nullptr) {
         if (path != nullptr) {
           lib_path_ = std::string(path);
@@ -174,9 +173,9 @@ absl::StatusOr<void*> MagmaLookup::FindMagmaInit() {
       }
     }
   }
-  if (handle_ == nullptr || magma_init == nullptr) {
+  if (magma_init == nullptr) {
     return absl::InternalError(
-        "Unable to dlopen a MAGMA shared library that defines a magma_init "
+        "Unable to load a MAGMA shared library that defines a magma_init "
         "symbol. Use the JAX_GPU_MAGMA_PATH environment variable to "
         "specify an explicit path to the library.");
   }
@@ -207,7 +206,7 @@ absl::StatusOr<void*> MagmaLookup::Find(const char name[]) {
   auto it = symbols_.find(name);
   if (it != symbols_.end()) return it->second;
 
-  void* symbol = dlsym(handle_, name);
+  void* symbol = library_.Find(name);
   if (symbol == nullptr) {
     if (lib_path_.has_value()) {
       return absl::InternalError(absl::StrFormat(
@@ -227,8 +226,7 @@ absl::StatusOr<void*> MagmaLookup::Find(const char name[]) {
   return symbol;
 }
 
-// Lookup the MAGMA symbol for the given function name. This function only
-// dlopen the MAGMA library once per process.
+// Look up a MAGMA symbol. The shared library is initialized once per process.
 absl::StatusOr<void*> FindMagmaSymbol(const char name[]) {
   static absl::Mutex mu;
   static MagmaLookup& lookup = *new MagmaLookup ABSL_GUARDED_BY(mu);
