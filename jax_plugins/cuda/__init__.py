@@ -26,6 +26,7 @@ import jax._src.xla_bridge as xb
 
 cuda_plugin_extension = None
 cuda_versions = None
+_windows_dll_directories = {}
 
 def _import_extensions():
   global cuda_plugin_extension
@@ -123,6 +124,10 @@ def _load_nvidia_libraries():
   We prefer the Python packages, if present. If not, we fall back to loading
   them from LD_LIBRARY_PATH. By loading the libraries here, later lookups will
   find these copies."""
+  if os.name == 'nt':
+    _configure_windows_dll_directories()
+    return
+
   _load("cuda_runtime", ["libcudart.so.12"])
   _load("cu13", ["libcudart.so.13"])
   # cuda_nvrtc isn't directly a dependency of JAX, but CUDNN appears to need it
@@ -143,6 +148,25 @@ def _load_nvidia_libraries():
   _load("cu13", ["libcufft.so.12"])
   _load("nvshmem", ["libnvshmem_host.so.3"])
   _load("cudnn", ["libcudnn.so.9"])
+
+
+def _configure_windows_dll_directories():
+  for variable in ("CUDA_PATH", "CUDNN_PATH"):
+    value = os.environ.get(variable)
+    if not value:
+      continue
+    root = pathlib.Path(value)
+    if not root.is_absolute():
+      raise ValueError(f"{variable} must be an absolute path")
+    bin_dir = root / "bin"
+    x64_dir = bin_dir / "x64"
+    directories = [x64_dir if x64_dir.is_dir() else bin_dir]
+    if variable == "CUDA_PATH":
+      directories.append(root / "extras" / "CUPTI" / "lib64")
+    for path in directories:
+      if path.is_dir() and path not in _windows_dll_directories:
+        # Keep the loader registration alive for delay-loaded dependencies.
+        _windows_dll_directories[path] = os.add_dll_directory(path)
 
 
 def _check_cuda_versions(raise_on_first_error: bool = False,
