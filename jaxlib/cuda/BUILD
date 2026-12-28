@@ -41,7 +41,10 @@ cc_library(
         "@local_config_cuda//cuda:cuda_headers",
         "@local_config_cuda//cuda:cudnn_header",
         "@xla//xla/tsl/cuda:cupti",
-    ],
+    ] + select({
+        "@platforms//os:windows": ["@xla//xla/tsl/cuda:cuda"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(
