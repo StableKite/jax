@@ -83,9 +83,30 @@ def num_available_tpu_chips_and_device_id():
   return num_chips, tpu_version
 
 
-def has_visible_nvidia_gpu() -> bool:
-  """True if there's a visible nvidia gpu available on device, False otherwise."""
+def _has_visible_windows_nvidia_gpu() -> bool:
+  import ctypes
 
+  try:
+    # LOAD_LIBRARY_SEARCH_SYSTEM32: use the installed Windows display driver.
+    cuda = ctypes.WinDLL('nvcuda.dll', winmode=0x00000800)
+    initialize = cuda.cuInit
+    initialize.argtypes = [ctypes.c_uint]
+    initialize.restype = ctypes.c_int
+    get_count = cuda.cuDeviceGetCount
+    get_count.argtypes = [ctypes.POINTER(ctypes.c_int)]
+    get_count.restype = ctypes.c_int
+  except (OSError, AttributeError):
+    return False
+
+  count = ctypes.c_int()
+  return (initialize(0) == 0 and get_count(ctypes.byref(count)) == 0
+          and count.value > 0)
+
+
+def has_visible_nvidia_gpu() -> bool:
+  """True if a visible NVIDIA GPU is available on this system."""
+  if os.name == 'nt':
+    return _has_visible_windows_nvidia_gpu()
   return any(os.path.exists(d) for d in _NVIDIA_GPU_DEVICES)
 
 
